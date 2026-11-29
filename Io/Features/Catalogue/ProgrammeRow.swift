@@ -29,6 +29,7 @@ struct ProgrammeRow: View {
     var restoredFocusID: Int? = nil
     var openProgramme: ((Programme) -> Void)? = nil
     var playEpisode: ((Programme) -> Void)? = nil
+    var removeFavorite: ((Programme) -> Void)? = nil
     @Environment(WatchHistory.self) private var history
     @State private var columnCount = 1
     @FocusState private var focusedProgramme: ProgrammeRowKey?
@@ -122,6 +123,14 @@ struct ProgrammeRow: View {
             .buttonStyle(.card)
             .focused($focusedProgramme, equals: key)
             .contextMenu {
+                if let removeFavorite {
+                    Button(String(localized: "detail.removeFavorite"), systemImage: "star.slash", role: .destructive) {
+                        guard let index = items.firstIndex(where: { ProgrammeRowKey($0) == key }) else { return }
+                        let next = items.dropFirst(index + 1).first ?? items.prefix(index).last
+                        removeFavorite(programme)
+                        focusedProgramme = next.map(ProgrammeRowKey.init)
+                    }
+                }
                 if allowsRemovingProgress {
                     Button(String(localized: "action.removeProgress"), systemImage: "trash", role: .destructive) {
                         removeProgress(for: programme.id)

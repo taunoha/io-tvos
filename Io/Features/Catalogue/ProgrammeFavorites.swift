@@ -78,6 +78,12 @@ final class ProgrammeFavorites {
         save(updated)
     }
 
+    func remove(_ programme: Programme) {
+        let updated = entries.filter { $0.id != programme.id || $0.source != programme.source }
+        guard updated.count != entries.count else { return }
+        save(updated)
+    }
+
     func resolveLegacyArtwork() async {
         for favorite in entries where favorite.artworkResolved == nil {
             guard !Task.isCancelled else { return }

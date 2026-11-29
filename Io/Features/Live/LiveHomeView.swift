@@ -30,7 +30,12 @@ struct LiveHomeView: View {
                     channelCarousel(width: viewport.size.width, height: channelCardHeight(in: viewport))
 
                     if !favorites.entries.isEmpty {
-                        ProgrammeRow(title: String(localized: "live.home.favorites"), items: favorites.entries.map(\.programme), openProgramme: openProgramme)
+                        ProgrammeRow(
+                            title: String(localized: "live.home.favorites"),
+                            items: favorites.entries.map(\.programme),
+                            openProgramme: openProgramme,
+                            removeFavorite: favorites.remove
+                        )
                             .task { await favorites.resolveLegacyArtwork() }
                     }
 

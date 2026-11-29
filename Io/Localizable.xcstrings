@@ -338,7 +338,7 @@
       }
     },
     "detail.removeFavorite" : {
-      "comment" : "Saate detailvaate ja Telekava kontekstimenüü lemmikutoiming.",
+      "comment" : "Lemmikutoiming saate detailvaates ning Otse ja Telekava kontekstimenüüs.",
       "extractionState" : "manual",
       "localizations" : {
         "et" : {
