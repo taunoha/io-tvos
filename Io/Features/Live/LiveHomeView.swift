@@ -9,6 +9,8 @@ struct LiveHomeView: View {
     @State private var selectedChannel: LiveChannel?
     @State private var programmeToOpen: Programme?
     @State private var programmeDetail: Programme?
+    @State private var showsContinueWatching = false
+    @State private var hasSetInitialFocus = false
     @FocusState private var focusedChannelID: String?
     @State private var featuredChannelID = LiveChannel.all.first?.id
     @State private var carouselPosition = LiveChannel.all.first?.id
@@ -40,7 +42,7 @@ struct LiveHomeView: View {
                     }
 
                     if !history.inProgress.isEmpty {
-                        ProgrammeRow(title: String(localized: "live.home.continueShelf"), items: history.inProgress.prefix(7).map(\.programme), allowsRemovingProgress: true, openProgramme: openProgramme)
+                        continueWatchingShelf
                     }
                 }
                 .padding(.vertical, IoDesign.focusRoom)
@@ -49,7 +51,8 @@ struct LiveHomeView: View {
         .ignoresSafeArea(.container, edges: .horizontal)
         .focusScope(channelFocusScope)
         .onAppear {
-            guard programmeToOpen == nil, programmeDetail == nil else { return }
+            guard !hasSetInitialFocus, programmeToOpen == nil, programmeDetail == nil else { return }
+            hasSetInitialFocus = true
             focusedChannelID = featuredChannelID
             resetFocus(in: channelFocusScope)
         }
@@ -72,6 +75,25 @@ struct LiveHomeView: View {
             LivePlayerScreen(channel: channel) { programmeToOpen = $0 }
         }
         .programmeDetailDestination($programmeDetail)
+        .navigationDestination(isPresented: $showsContinueWatching) {
+            ContinueWatchingView()
+        }
+    }
+
+    private var continueWatchingShelf: some View {
+        let previewLimit = 7
+        let programmes = history.inProgress
+        let showAll: (() -> Void)? = programmes.count > previewLimit
+            ? { showsContinueWatching = true }
+            : nil
+
+        return ProgrammeRow(
+            title: String(localized: "live.home.continueShelf"),
+            items: programmes.prefix(previewLimit).map(\.programme),
+            allowsRemovingProgress: true,
+            openProgramme: openProgramme,
+            showAll: showAll
+        )
     }
 
     private func channelCardHeight(in viewport: GeometryProxy) -> CGFloat {

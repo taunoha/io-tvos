@@ -169,6 +169,30 @@
         }
       }
     },
+    "catalogue.replay.expired" : {
+      "comment" : "Teade pärast video avaldamisperioodi lõppu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Järelvaatamise aeg on läbi."
+          }
+        }
+      }
+    },
+    "catalogue.replay.until" : {
+      "comment" : "Kohatäide on järelvaatamise lõpu kuupäev.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaadatav kuni %@"
+          }
+        }
+      }
+    },
     "catalogue.season.fallback" : {
       "comment" : "Hooaja valikunupu varutekst puuduva hooajanime korral.",
       "extractionState" : "manual",
@@ -261,30 +285,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lisa lemmikutesse"
-          }
-        }
-      }
-    },
-    "catalogue.replay.expired" : {
-      "comment" : "Teade pärast video avaldamisperioodi lõppu.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Järelvaatamise aeg on läbi."
-          }
-        }
-      }
-    },
-    "catalogue.replay.until" : {
-      "comment" : "Kohatäide on järelvaatamise lõpu kuupäev.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vaadatav kuni %@"
           }
         }
       }
@@ -700,6 +700,18 @@
         }
       }
     },
+    "live.home.showAllContinueWatching" : {
+      "comment" : "Otse riiuli nupp, mis avab kõigi poolelijäänud saadete loendi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kõiki poolelijäänud saateid"
+          }
+        }
+      }
+    },
     "live.programmeFallback" : {
       "comment" : "Otsekanali saate pealkirja varutekst.",
       "extractionState" : "manual",
@@ -916,18 +928,6 @@
         }
       }
     },
-    "player.live.loading" : {
-      "comment" : "Otsevaatamise olek või veateade.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laadin otsepilti…"
-          }
-        }
-      }
-    },
     "player.live.jumpUnavailable" : {
       "comment" : "Otsemängija teade, kui valitud saate algus on kerimisulatusest väljunud.",
       "extractionState" : "manual",
@@ -936,6 +936,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saate algus ei ole enam kerimisulatuses"
+          }
+        }
+      }
+    },
+    "player.live.loading" : {
+      "comment" : "Otsevaatamise olek või veateade.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laadin otsepilti…"
           }
         }
       }

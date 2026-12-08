@@ -30,6 +30,7 @@ struct ProgrammeRow: View {
     var openProgramme: ((Programme) -> Void)? = nil
     var playEpisode: ((Programme) -> Void)? = nil
     var removeFavorite: ((Programme) -> Void)? = nil
+    var showAll: (() -> Void)? = nil
     @Environment(WatchHistory.self) private var history
     @State private var columnCount = 1
     @FocusState private var focusedProgramme: ProgrammeRowKey?
@@ -60,6 +61,9 @@ struct ProgrammeRow: View {
                             ForEach(0..<4) { _ in ProgrammeCardSkeleton() }
                         } else {
                             cards(items[...], reservesProgressSpace: reservesProgressSpace)
+                            if let showAll {
+                                showAllCard(action: showAll)
+                            }
                         }
                     }
                     .padding(.horizontal, IoDesign.contentInset)
@@ -74,6 +78,23 @@ struct ProgrammeRow: View {
         .onChange(of: restoredFocusID) { _, id in
             focusedProgramme = items.first { $0.id == id }.map(ProgrammeRowKey.init)
         }
+    }
+
+    private func showAllCard(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: IoDesign.sectionHeadingGap * 1.47) {
+                Image(systemName: "chevron.right")
+                    .accessibilityHidden(true)
+                Text("live.home.showAllContinueWatching")
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, IoDesign.Space.large)
+            }
+            .frame(width: IoDesign.landscapeCardWidth)
+            .frame(maxHeight: .infinity, alignment: .center)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: IoDesign.cardCornerRadius))
+        }
+        .buttonStyle(.card)
+        .accessibilityIdentifier("live-continue-watching-show-all")
     }
 
     private func wrappedRows(reservesProgressSpace: Bool) -> some View {
