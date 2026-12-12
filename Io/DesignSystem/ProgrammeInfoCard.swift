@@ -79,12 +79,38 @@ struct ProgrammeInfoButton: View {
 
     var body: some View {
         Button(action: action) {
-            IoCardActionLabel(title: String(localized: "action.programmeInfo"), systemImage: "info.circle")
+            Title()
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.capsule)
+        .ioCustomButtonFocus()
         .accessibilityIdentifier(accessibilityID)
         .fixedSize()
         .frame(height: IoDesign.scheduleArtworkHeight)
+    }
+
+    private struct Title: View {
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            IoCardActionLabel(title: String(localized: "action.programmeInfo"), systemImage: "info.circle")
+                .labelStyle(ProgrammeInfoLabelStyle())
+                .foregroundStyle(isFocused ? .black : .white)
+                .padding(.horizontal, 30)
+                .padding(.vertical, IoDesign.Space.medium + IoDesign.Space.xSmall)
+                .background {
+                    // Match the guide's neutral capsule over any video backdrop.
+                    Capsule()
+                        .fill(isFocused ? Color(white: 0.95) : Color(white: 0.28))
+                        .padding(isFocused ? -4 : 0)
+                }
+        }
+    }
+
+    private struct ProgrammeInfoLabelStyle: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: IoDesign.Space.medium) {
+                configuration.icon
+                configuration.title
+            }
+        }
     }
 }

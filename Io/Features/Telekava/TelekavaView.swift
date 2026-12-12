@@ -7,7 +7,7 @@ struct TelekavaView: View {
     }
 
     private enum Focus: Hashable {
-        case day(Date), row(Row), retry(String)
+        case day(Date), row(Row), retry(String), programmeInfo
     }
 
     private enum ChannelSchedule {
@@ -98,7 +98,7 @@ struct TelekavaView: View {
             if case .row(let row) = value {
                 if let selected, row != selected, loadedDay == day {
                     switch previous {
-                    case .day:
+                    case .day, .programmeInfo:
                         focus = .row(selected)
                         return
                     default:
@@ -443,7 +443,17 @@ struct TelekavaView: View {
         return ProgrammeInfoCard(title: entry.title,
                                  metadata: metadata,
                                  lead: entry.lead, programme: programme,
-                                 playbackStatus: playbackStatus(for: entry, now: now))
+                                 playbackStatus: playbackStatus(for: entry, now: now)) {
+            if let programme {
+                ProgrammeInfoButton(accessibilityID: "telekava-programme-info") {
+                    detailProgramme = programme.playbackDetailProgramme
+                }
+                .focused($focus, equals: .programmeInfo)
+                .onMoveCommand { direction in
+                    if direction == .up { focusSchedule() }
+                }
+            }
+        }
     }
 
     private func catalogueProgramme(for entry: TelekavaEntry) -> Programme? {
@@ -539,6 +549,8 @@ struct TelekavaView: View {
         }
         if direction == .up {
             focus = .day(day)
+        } else if let entry = selectedEntry, catalogueProgramme(for: entry) != nil {
+            focus = .programmeInfo
         }
     }
 
