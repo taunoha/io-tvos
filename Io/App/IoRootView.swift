@@ -40,10 +40,14 @@ private struct IoTabController: UIViewControllerRepresentable {
             controller.selectedViewController = tab
         }
 
-        func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        func selectTab(_ viewController: UIViewController) {
             guard selectedTab !== viewController else { return }
             selectedTab = viewController
             (viewController as? IoTabContentController)?.resetNavigation?()
+        }
+
+        func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+            selectTab(viewController)
         }
     }
 
@@ -84,12 +88,20 @@ private struct IoTabController: UIViewControllerRepresentable {
             systemName: "magnifyingglass",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: IoDesign.tabIconSize, weight: .semibold)
         )
+        let continueTab = tab(
+            String(localized: "tab.continueWatching"), id: "tab-continueWatching", content: ContinueWatchingView()
+        )
+        let liveHome = LiveHomeView { [weak controller, weak coordinator, weak continueTab] in
+            guard let controller, let coordinator, let continueTab else { return }
+            coordinator.selectTab(continueTab)
+            controller.selectedViewController = continueTab
+        }
         controller.viewControllers = [
-            tab(String(localized: "tab.live"), id: "tab-live", content: LiveHomeView()),
+            tab(String(localized: "tab.live"), id: "tab-live", content: liveHome),
             tab(String(localized: "tab.guide"), id: "tab-guide", content: TelekavaView()),
             tab(String(localized: "tab.catalogue"), id: "tab-catalogue", content: CatalogueView(), catalogueSource: .jupiter),
             tab(String(localized: "tab.kids"), id: "tab-kids", content: CatalogueView(source: .lasteekraan), catalogueSource: .lasteekraan),
-            tab(String(localized: "tab.continueWatching"), id: "tab-continueWatching", content: ContinueWatchingView()),
+            continueTab,
             tab(String(localized: "tab.search"), id: "tab-search", content: ProgrammeSearchView(navigation: searchNavigation), icon: searchIcon,
                 resetNavigation: { searchNavigation.selectedProgrammeID = nil })
         ]

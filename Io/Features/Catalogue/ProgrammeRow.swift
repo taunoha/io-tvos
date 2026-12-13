@@ -82,8 +82,12 @@ struct ProgrammeRow: View {
 
     private func showAllCard(action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: IoDesign.sectionHeadingGap * 1.47) {
-                Image(systemName: "chevron.right")
+            VStack(spacing: IoDesign.Space.medium) {
+                Image(systemName: "arrow.right")
+                    .font(IoDesign.body.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .frame(width: 68, height: 68)
+                    .background(.white.opacity(0.9), in: Circle())
                     .accessibilityHidden(true)
                 Text("live.home.showAllContinueWatching")
                     .multilineTextAlignment(.center)

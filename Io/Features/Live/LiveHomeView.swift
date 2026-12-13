@@ -9,8 +9,7 @@ struct LiveHomeView: View {
     @State private var selectedChannel: LiveChannel?
     @State private var programmeToOpen: Programme?
     @State private var programmeDetail: Programme?
-    @State private var showsContinueWatching = false
-    @State private var hasSetInitialFocus = false
+    let openContinueWatching: () -> Void
     @FocusState private var focusedChannelID: String?
     @State private var featuredChannelID = LiveChannel.all.first?.id
     @State private var carouselPosition = LiveChannel.all.first?.id
@@ -51,8 +50,7 @@ struct LiveHomeView: View {
         .ignoresSafeArea(.container, edges: .horizontal)
         .focusScope(channelFocusScope)
         .onAppear {
-            guard !hasSetInitialFocus, programmeToOpen == nil, programmeDetail == nil else { return }
-            hasSetInitialFocus = true
+            guard programmeToOpen == nil, programmeDetail == nil else { return }
             focusedChannelID = featuredChannelID
             resetFocus(in: channelFocusScope)
         }
@@ -75,16 +73,13 @@ struct LiveHomeView: View {
             LivePlayerScreen(channel: channel) { programmeToOpen = $0 }
         }
         .programmeDetailDestination($programmeDetail)
-        .navigationDestination(isPresented: $showsContinueWatching) {
-            ContinueWatchingView()
-        }
     }
 
     private var continueWatchingShelf: some View {
         let previewLimit = 7
         let programmes = history.inProgress
         let showAll: (() -> Void)? = programmes.count > previewLimit
-            ? { showsContinueWatching = true }
+            ? openContinueWatching
             : nil
 
         return ProgrammeRow(
