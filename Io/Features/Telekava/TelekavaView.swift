@@ -7,7 +7,7 @@ struct TelekavaView: View {
     }
 
     private enum Focus: Hashable {
-        case day(Date), row(Row), retry(String), programmeInfo
+        case day(Date), row(Row), retry(String)
     }
 
     private enum ChannelSchedule {
@@ -28,7 +28,6 @@ struct TelekavaView: View {
     @Environment(WatchHistory.self) private var history
     @Environment(\.openProgrammeDetail) private var openProgramme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(LiveChannel.lastWatchedKey) private var lastChannelID = "etv"
     @FocusState private var focus: Focus?
     @State private var day = TelekavaAPI.day(containing: .now)
     @State private var today = TelekavaAPI.day(containing: .now)
@@ -55,13 +54,14 @@ struct TelekavaView: View {
     var body: some View {
         TimelineView(.periodic(from: Date(timeIntervalSince1970: 0), by: 10)) { context in
             let now = context.date
-            let contentID = selectedEntry?.contentId
+            let activeEntry = focus == selected.map(Focus.row) ? selectedEntry : nil
+            let contentID = activeEntry?.contentId
             ScrollView {
                 VStack(alignment: .leading, spacing: IoDesign.shelfGap) {
                     header(now: now)
                     dayPicker
                     guide(now: now)
-                    if let entry = selectedEntry,
+                    if let entry = activeEntry,
                        let channel = LiveChannel.all.first(where: { $0.id == selected?.channelID }) {
                         programmeDetail(entry, channel: channel, now: now)
                     }
@@ -76,10 +76,10 @@ struct TelekavaView: View {
                 today = newToday
             }
             .task(id: contentID) {
-                if let contentID, catalogueLookup?.id == contentID,
+                guard let contentID else { return }
+                if catalogueLookup?.id == contentID,
                    case .success = catalogueLookup?.result { return }
                 catalogueLookup = nil
-                guard let contentID else { return }
                 do {
                     try await Task.sleep(for: .milliseconds(350))
                     let page = try await OnDemandAPI.detail(contentID)
@@ -93,17 +93,13 @@ struct TelekavaView: View {
             }
         }
         .ignoresSafeArea(.container, edges: .horizontal)
-        .defaultFocus($focus, selected.map(Focus.row) ?? .day(day))
+        .defaultFocus($focus, returnFocus ?? .day(day))
         .onChange(of: focus) { previous, value in
+            if value == returnFocus { returnFocus = nil }
             if case .row(let row) = value {
-                if let selected, row != selected, loadedDay == day {
-                    switch previous {
-                    case .day, .programmeInfo:
-                        focus = .row(selected)
-                        return
-                    default:
-                        break
-                    }
+                if case .day = previous, let selected, row != selected, loadedDay == day {
+                    focus = .row(selected)
+                    return
                 }
                 if row != selected, pendingRowFocus == nil,
                    let entry = entries(for: row.channelID).first(where: { $0.id == row.entryID }) {
@@ -354,7 +350,6 @@ struct TelekavaView: View {
                                now: Date, width: CGFloat) -> some View {
         let row = Row(channelID: channel.id, entryID: entry.id)
         let focused = focus == .row(row)
-        let isSelected = selected == row
         let current = entry.isCurrent(at: now)
         let shape = RoundedRectangle(cornerRadius: IoDesign.scheduleGridCornerRadius)
         return Button {
@@ -387,16 +382,11 @@ struct TelekavaView: View {
             .padding(.horizontal, min(IoDesign.Space.medium, width / 4))
             .frame(width: width, height: IoDesign.scheduleRowHeight, alignment: .leading)
             .background(focused ? .white : .white.opacity(current ? 0.12 : 0.095), in: shape)
-            .overlay {
-                if isSelected && !focused {
-                    shape.strokeBorder(.white.opacity(0.75), lineWidth: IoDesign.Space.xxSmall)
-                }
-            }
             .clipped()
         }
         .ioCustomButtonFocus()
         .focused($focus, equals: .row(row))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAddTraits(focused ? .isSelected : [])
         .accessibilityLabel(scheduleAccessibilityLabel(entry, channel: channel, isCurrent: current))
         .accessibilityHint(confirmedReplay(for: entry, at: now) != nil
             ? String(localized: "guide.replayHint") : playbackStatus(for: entry, now: now) ?? "")
@@ -405,7 +395,7 @@ struct TelekavaView: View {
             move(direction, from: row)
         }
         .contextMenu {
-            if isSelected, let programme = catalogueProgramme(for: entry) {
+            if let programme = catalogueProgramme(for: entry) {
                 Button(String(localized: "action.programmeInfo"), systemImage: "info.circle") {
                     contextMenuProgramme = programme.playbackDetailProgramme
                 }
@@ -443,17 +433,7 @@ struct TelekavaView: View {
         return ProgrammeInfoCard(title: entry.title,
                                  metadata: metadata,
                                  lead: entry.lead, programme: programme,
-                                 playbackStatus: playbackStatus(for: entry, now: now)) {
-            if let programme {
-                ProgrammeInfoButton(accessibilityID: "telekava-programme-info") {
-                    detailProgramme = programme.playbackDetailProgramme
-                }
-                .focused($focus, equals: .programmeInfo)
-                .onMoveCommand { direction in
-                    if direction == .up { focusSchedule() }
-                }
-            }
-        }
+                                 playbackStatus: playbackStatus(for: entry, now: now))
     }
 
     private func catalogueProgramme(for entry: TelekavaEntry) -> Programme? {
@@ -549,8 +529,6 @@ struct TelekavaView: View {
         }
         if direction == .up {
             focus = .day(day)
-        } else if let entry = selectedEntry, catalogueProgramme(for: entry) != nil {
-            focus = .programmeInfo
         }
     }
 
@@ -636,20 +614,17 @@ struct TelekavaView: View {
             return results
         }
         guard !Task.isCancelled, requestedDay == day else { return }
-        let isInitialLoad = loadedDay == nil && isToday
         let previousSelection = loadedDay == requestedDay ? selected : nil
         let retryHadFocus: Bool
         if case .retry = focus { retryHadFocus = true } else { retryHadFocus = false }
         schedules = results
         loadedDay = requestedDay
-        let preferredChannel = selected?.channelID ?? lastChannelID
-        let channels = [preferredChannel] + LiveChannel.all.map(\.id).filter { $0 != preferredChannel }
         if let previousSelection,
            entries(for: previousSelection.channelID).contains(where: { $0.id == previousSelection.entryID }) {
             selected = previousSelection
         } else {
-            selected = channels.lazy.compactMap { channelID in
-                anchor(in: entries(for: channelID), now: now).map { Row(channelID: channelID, entryID: $0.id) }
+            selected = LiveChannel.all.lazy.compactMap { channel in
+                anchor(in: entries(for: channel.id), now: now).map { Row(channelID: channel.id, entryID: $0.id) }
             }.first
             navigationTime = selectedEntry.map { $0.isCurrent(at: now) ? now.timeIntervalSince1970 : $0.startTime }
             placeWindow(around: navigationTime ?? requestedDay.timeIntervalSince1970)
@@ -661,7 +636,7 @@ struct TelekavaView: View {
             } else {
                 focusSchedule()
             }
-        } else if (isInitialLoad && focus != nil) || retryHadFocus {
+        } else if retryHadFocus {
             pendingRowFocus = selected
         }
     }
