@@ -55,39 +55,56 @@ private struct IoTabController: UIViewControllerRepresentable {
         let controller = UITabBarController()
         controller.view.tintColor = .white
         let coordinator = context.coordinator
-        func tab<Content: View>(_ title: String, id: String, content: Content, icon: UIImage? = nil,
-                                catalogueSource: CatalogueSource? = nil,
-                                resetNavigation: (() -> Void)? = nil) -> UIViewController {
+        let openDetail: @MainActor (Programme) -> Void = { [weak controller, weak coordinator] programme in
+            guard let controller else { return }
+            coordinator?.open(programme, in: controller)
+        }
+
+        func styled<Content: View>(_ content: Content) -> some View {
+            content
+                .font(IoDesign.body)
+                .environment(history)
+                .environment(favorites)
+                .environment(\.openProgrammeDetail, openDetail)
+                .tint(.white)
+                .preferredColorScheme(.dark)
+        }
+
+        func tab<Content: View>(_ title: String, id: String, content: Content,
+                                catalogueSource: CatalogueSource? = nil) -> UIViewController {
             func rootView(programme: Programme? = nil) -> some View {
-                IoTabNavigation(content: content, programme: programme)
-                    // Replacing the root explicitly resets local navigation and focus.
-                    .id(UUID())
-                    .font(IoDesign.body)
-                    .environment(history)
-                    .environment(favorites)
-                    .environment(\.openProgrammeDetail) { [weak controller, weak coordinator] programme in
-                        guard let controller else { return }
-                        coordinator?.open(programme, in: controller)
-                    }
-                    .tint(.white)
-                    .preferredColorScheme(.dark)
+                styled(IoTabNavigation(content: content, programme: programme).id(UUID()))
             }
 
             let host = UIHostingController(rootView: rootView())
-            let item = UITabBarItem(title: icon == nil ? title : nil, image: icon, selectedImage: nil)
+            let item = UITabBarItem(title: title, image: nil, selectedImage: nil)
             item.accessibilityLabel = title
             item.accessibilityIdentifier = id
             let tab = IoTabContentController(host: host, item: item, catalogueSource: catalogueSource)
-            tab.resetNavigation = resetNavigation ?? { [weak host] in host?.rootView = rootView() }
+            tab.resetNavigation = { [weak host] in host?.rootView = rootView() }
             tab.openProgramme = { [weak host] programme in host?.rootView = rootView(programme: programme) }
             return tab
         }
 
-        let searchNavigation = ProgrammeSearchNavigation()
         let searchIcon = UIImage(
             systemName: "magnifyingglass",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: IoDesign.tabIconSize, weight: .semibold)
         )
+        let searchItem = UITabBarItem(title: nil, image: searchIcon, selectedImage: nil)
+        searchItem.accessibilityLabel = String(localized: "tab.search")
+        searchItem.accessibilityIdentifier = "tab-search"
+        let searchNavigation = UINavigationController()
+        searchNavigation.setNavigationBarHidden(true, animated: false)
+        let search = ProgrammeSearch(history: history) { [weak searchNavigation] programme in
+            let detail = styled(ProgrammeDetailView(programme: programme))
+            searchNavigation?.pushViewController(UIHostingController(rootView: detail), animated: true)
+        }
+        searchNavigation.viewControllers = [search.makeController()]
+        let searchTab = IoTabContentController(host: searchNavigation, item: searchItem, catalogueSource: nil)
+        searchTab.resetNavigation = { [weak searchNavigation] in
+            searchNavigation?.popToRootViewController(animated: false)
+        }
+
         let continueTab = tab(
             String(localized: "tab.continueWatching"), id: "tab-continueWatching", content: ContinueWatchingView()
         )
@@ -102,8 +119,7 @@ private struct IoTabController: UIViewControllerRepresentable {
             tab(String(localized: "tab.catalogue"), id: "tab-catalogue", content: CatalogueView(), catalogueSource: .jupiter),
             tab(String(localized: "tab.kids"), id: "tab-kids", content: CatalogueView(source: .lasteekraan), catalogueSource: .lasteekraan),
             continueTab,
-            tab(String(localized: "tab.search"), id: "tab-search", content: ProgrammeSearchView(navigation: searchNavigation), icon: searchIcon,
-                resetNavigation: { searchNavigation.selectedProgrammeID = nil })
+            searchTab
         ]
         context.coordinator.selectedTab = controller.selectedViewController
         controller.delegate = context.coordinator

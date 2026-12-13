@@ -1156,32 +1156,8 @@
         }
       }
     },
-    "search.clear" : {
-      "comment" : "Otsingu vaheleht, tulemused ja klaviatuuri toimingud.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tühjenda"
-          }
-        }
-      }
-    },
-    "search.deleteHint" : {
-      "comment" : "VoiceOveri silt nupule, mis kustutab otsingufraasi viimase märgi.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kustuta viimane märk"
-          }
-        }
-      }
-    },
     "search.empty" : {
-      "comment" : "Otsingu vaheleht, tulemused ja klaviatuuri toimingud.",
+      "comment" : "Otsingu vaheleht ja tulemused.",
       "extractionState" : "manual",
       "localizations" : {
         "et" : {
@@ -1193,7 +1169,7 @@
       }
     },
     "search.failed" : {
-      "comment" : "Otsingu vaheleht, tulemused ja klaviatuuri toimingud.",
+      "comment" : "Otsingu vaheleht ja tulemused.",
       "extractionState" : "manual",
       "localizations" : {
         "et" : {
@@ -1205,7 +1181,7 @@
       }
     },
     "search.loadingMore" : {
-      "comment" : "Otsingu vaheleht, tulemused ja klaviatuuri toimingud.",
+      "comment" : "Otsingu vaheleht ja tulemused.",
       "extractionState" : "manual",
       "localizations" : {
         "et" : {
@@ -1217,7 +1193,7 @@
       }
     },
     "search.placeholder" : {
-      "comment" : "Otsingu vaheleht, tulemused ja klaviatuuri toimingud.",
+      "comment" : "Otsingu vaheleht ja tulemused.",
       "extractionState" : "manual",
       "localizations" : {
         "et" : {
@@ -1229,7 +1205,7 @@
       }
     },
     "search.prompt" : {
-      "comment" : "Otsingu vaheleht, tulemused ja klaviatuuri toimingud.",
+      "comment" : "Otsingu vaheleht ja tulemused.",
       "extractionState" : "manual",
       "localizations" : {
         "et" : {
@@ -1240,32 +1216,8 @@
         }
       }
     },
-    "search.query.accessibility" : {
-      "comment" : "VoiceOveri silt. Kohatäide on sisestatud otsingufraas.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otsing: %@"
-          }
-        }
-      }
-    },
-    "search.query.emptyAccessibility" : {
-      "comment" : "VoiceOveri silt tühja otsinguvälja puhul.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otsing: tühi"
-          }
-        }
-      }
-    },
     "search.results" : {
-      "comment" : "Otsingu vaheleht, tulemused ja klaviatuuri toimingud.",
+      "comment" : "Otsingu vaheleht ja tulemused.",
       "extractionState" : "manual",
       "localizations" : {
         "et" : {
@@ -1277,25 +1229,13 @@
       }
     },
     "search.searching" : {
-      "comment" : "Otsingu vaheleht, tulemused ja klaviatuuri toimingud.",
+      "comment" : "Otsingu vaheleht ja tulemused.",
       "extractionState" : "manual",
       "localizations" : {
         "et" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otsin…"
-          }
-        }
-      }
-    },
-    "search.space" : {
-      "comment" : "Otsingu vaheleht, tulemused ja klaviatuuri toimingud.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tühik"
           }
         }
       }

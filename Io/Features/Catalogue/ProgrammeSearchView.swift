@@ -1,177 +1,201 @@
 import SwiftUI
+import UIKit
 
-@Observable
-final class ProgrammeSearchNavigation {
-    var selectedProgrammeID: Int?
-}
-
-struct ProgrammeSearchView: View {
-    private struct Request: Equatable {
-        let query: String
-        let page: Int
-        private let id = UUID()
+final class ProgrammeSearch: UIViewController, UISearchResultsUpdating, UICollectionViewDelegate {
+    private enum Section: Int { case heading, results, status }
+    private enum Item: Hashable {
+        case heading, programme(Int), prompt, loading, empty, retry
     }
 
-    let navigation: ProgrammeSearchNavigation
-    @FocusState private var focusedKey: String?
-    @State private var phrase = ""
-    @State private var results: [Programme] = []
-    @State private var seenIDs: Set<Int> = []
-    @State private var nextPage: Int?
-    @State private var request: Request?
-    @State private var failedPage: Int?
+    private let collectionView = UICollectionView(frame: .zero, collectionViewLayout: ProgrammeSearch.layout())
+    private let history: WatchHistory
+    private let openProgramme: (Programme) -> Void
+    private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var programmes: [Int: Programme] = [:]
+    private var query = ""
+    private var nextPage: Int?
+    private var request: Task<Void, Never>?
 
-    private var query: String { phrase.trimmingCharacters(in: .whitespacesAndNewlines) }
+    init(history: WatchHistory, openProgramme: @escaping (Programme) -> Void) {
+        self.history = history
+        self.openProgramme = openProgramme
+        super.init(nibName: nil, bundle: nil)
+    }
 
-    var body: some View {
-        @Bindable var navigation = navigation
-        VStack(alignment: .leading, spacing: IoDesign.shelfGap) {
-            searchInput
-                .padding(.horizontal, IoDesign.contentInset)
-                .padding(.top, IoDesign.focusRoom)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: IoDesign.shelfGap) {
-                    if !results.isEmpty {
-                        ProgrammeRow(title: String(localized: "search.results"), items: results, wrapsCards: true, openProgramme: { programme in
-                            navigation.selectedProgrammeID = programme.id
-                        })
-                            .overlay(alignment: .bottom) {
-                                if let nextPage {
-                                    paginationTrigger(for: nextPage)
-                                }
-                            }
-                    }
-                    searchStatus
-                        .padding(.horizontal, IoDesign.contentInset)
-                }
-                .padding(.vertical, IoDesign.focusRoom)
+    func makeController() -> UISearchContainerViewController {
+        let controller = UISearchController(searchResultsController: self)
+        controller.searchResultsUpdater = self
+        controller.searchBar.placeholder = String(localized: "search.placeholder")
+        return UISearchContainerViewController(searchController: controller)
+    }
+
+    deinit { request?.cancel() }
+
+    private static func layout() -> UICollectionViewLayout {
+        UICollectionViewCompositionalLayout { index, environment in
+            let grid = index == Section.results.rawValue
+            let inset = max(0, IoDesign.contentInset - environment.container.effectiveContentInsets.leading)
+            let height = NSCollectionLayoutDimension.estimated(grid ? 360 : IoDesign.sectionTitleLineHeight)
+            let width = grid ? NSCollectionLayoutDimension.absolute(IoDesign.landscapeCardWidth) : .fractionalWidth(1)
+            let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: width, heightDimension: height))
+            let group = NSCollectionLayoutGroup.horizontal(
+                layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: height), subitems: [item]
+            )
+            group.interItemSpacing = .fixed(IoDesign.cardGap)
+            let section = NSCollectionLayoutSection(group: group)
+            section.interGroupSpacing = IoDesign.cardGap
+            section.contentInsets = .init(top: IoDesign.focusRoom, leading: inset,
+                                          bottom: 0, trailing: inset)
+            return section
+        }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // Keep the grid below the keyboard so Up can reach the tab bar.
+        collectionView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(collectionView)
+        NSLayoutConstraint.activate([
+            collectionView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+        collectionView.delegate = self
+        collectionView.backgroundColor = .clear
+        collectionView.remembersLastFocusedIndexPath = true
+        let registration = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, item in
+            guard let self else { return }
+            if case .programme(let id) = item {
+                cell.accessibilityIdentifier = "search-result-\(id)"
+            } else {
+                cell.accessibilityIdentifier = nil
             }
-            .id(query)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            // Keep cards and their focus effects inside the results viewport.
-            .clipped()
-            .ignoresSafeArea(.container, edges: .bottom)
-        }
-        .ignoresSafeArea(.container, edges: .horizontal)
-        .navigationDestination(item: $navigation.selectedProgrammeID) { id in
-            if let programme = results.first(where: { $0.id == id }) {
-                ProgrammeDetailView(programme: programme)
+            cell.configurationUpdateHandler = { cell, state in
+                cell.layer.cornerRadius = IoDesign.cardCornerRadius
+                cell.layer.borderColor = UIColor.label.cgColor
+                cell.layer.borderWidth = state.isFocused ? 4 : 0
+                cell.transform = state.isFocused && !UIAccessibility.isReduceMotionEnabled ? CGAffineTransform(scaleX: 1.07, y: 1.07) : .identity
             }
+            cell.contentConfiguration = UIHostingConfiguration {
+                self.content(for: item)
+                    .font(IoDesign.body)
+                    .environment(self.history)
+            }.margins(.all, 0)
         }
-        .onChange(of: query) { _, query in
-            results = []
-            seenIDs = []
-            nextPage = nil
-            failedPage = nil
-            request = query.isEmpty ? nil : Request(query: query, page: 1)
+        dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collection, path, item in
+            collection.dequeueConfiguredReusableCell(using: registration, for: path, item: item)
         }
-        .task(id: request) { [request] in
-            if let request {
-                await load(request)
-            }
-        }
+        showStatus(.prompt)
     }
 
     @ViewBuilder
-    private var searchStatus: some View {
-        if query.isEmpty {
+    private func content(for item: Item) -> some View {
+        switch item {
+        case .heading:
+            Text(String(localized: "search.results")).font(IoDesign.sectionTitle).frame(maxWidth: .infinity, alignment: .leading)
+        case .programme(let id):
+            if let programme = programmes[id] {
+                ProgrammeCard(programme: programme, reservesProgressSpace: history.entry(for: id) != nil)
+            }
+        case .prompt:
             Text(String(localized: "search.prompt")).foregroundStyle(.secondary)
-        } else if let failedPage {
-            LoadFailureView(message: String(localized: "search.failed")) {
-                request = Request(query: query, page: failedPage)
-                self.failedPage = nil
-            }
-        } else if let request {
-            ProgressView(request.page == 1 ? String(localized: "search.searching") : String(localized: "search.loadingMore"))
-        } else if results.isEmpty {
+        case .loading:
+            ProgressView(programmes.isEmpty ? String(localized: "search.searching") : String(localized: "search.loadingMore"))
+        case .empty:
             Text(String(localized: "search.empty"))
+        case .retry:
+            Text(String(localized: "search.failed"))
+                .accessibilityAddTraits(.isButton)
+                .padding().background(.regularMaterial, in: Capsule())
         }
     }
 
-    private func paginationTrigger(for page: Int) -> some View {
-        // Start loading while the final row is still coming into view.
-        Color.clear
-            .frame(height: IoDesign.landscapeCardWidth)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .onScrollVisibilityChange(threshold: 0.1) { visible in
-                guard visible, nextPage == page, request == nil, failedPage == nil else { return }
-                request = Request(query: query, page: page)
-            }
-            .id(page)
-    }
-
-    private func load(_ current: Request) async {
-        do {
-            if current.page == 1 {
-                try await Task.sleep(for: .milliseconds(450))
-            }
-            let batch = try await OnDemandAPI.search(current.query, page: current.page)
-            try Task.checkCancellation()
-            guard request == current, query == current.query else { return }
-
-            var seen = seenIDs
-            let additions = batch.programmes.filter { seen.insert($0.id).inserted }
-            seenIDs = seen
-            results.append(contentsOf: additions)
-            nextPage = batch.hasMore ? current.page + 1 : nil
-            request = nil
-        } catch {
-            guard !Task.isCancelled, request == current, query == current.query else { return }
-            failedPage = current.page
-            request = nil
+    func updateSearchResults(for searchController: UISearchController) {
+        let phrase = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard phrase != query else { return }
+        loadViewIfNeeded()
+        request?.cancel()
+        request = nil
+        query = phrase
+        programmes.removeAll()
+        nextPage = phrase.isEmpty ? nil : 1
+        if phrase.isEmpty {
+            showStatus(.prompt)
+        } else {
+            loadNextPage()
         }
     }
 
-    private var searchInput: some View {
-        VStack(alignment: .leading, spacing: IoDesign.Space.large) {
-            HStack(spacing: IoDesign.Space.large) {
-                HStack(spacing: IoDesign.Space.medium) {
-                    Image(systemName: "magnifyingglass")
-                    Text(phrase.isEmpty ? String(localized: "search.placeholder") : phrase)
-                        .foregroundStyle(phrase.isEmpty ? .secondary : .primary)
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                    Spacer(minLength: 0)
-                }
-                .font(IoDesign.body)
-                .padding(IoDesign.Space.large)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityLabel(phrase.isEmpty
-                    ? String(localized: "search.query.emptyAccessibility")
-                    : String(localized: "search.query.accessibility", defaultValue: "Otsing: \(phrase)"))
+    private func showStatus(_ status: Item?, additions: [Item] = []) {
+        var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        snapshot.appendSections([.heading, .results, .status])
+        if !programmes.isEmpty {
+            snapshot.appendItems([.heading], toSection: .heading)
+            let previous = dataSource.snapshot().itemIdentifiers(inSection: .results)
+            snapshot.appendItems(previous + additions, toSection: .results)
+        }
+        if let status { snapshot.appendItems([status], toSection: .status) }
+        // An empty collection would otherwise take focus from the keyboard.
+        collectionView.isUserInteractionEnabled = !programmes.isEmpty || status == .retry
+        dataSource.apply(snapshot, animatingDifferences: false)
+    }
 
-                Button(String(localized: "search.space")) { phrase.append(" ") }
-                Button {
-                    if !phrase.isEmpty { phrase.removeLast() }
-                } label: {
-                    Image(systemName: "delete.left")
+    private func loadNextPage() {
+        guard let page = nextPage, request == nil else { return }
+        request = Task { [weak self, query] in
+            guard !Task.isCancelled else { return }
+            self?.showStatus(.loading)
+            do {
+                if page == 1 { try await Task.sleep(for: .milliseconds(450)) }
+                let batch = try await OnDemandAPI.search(query, page: page)
+                guard let self, !Task.isCancelled else { return }
+                request = nil
+                var additions: [Item] = []
+                for programme in batch.programmes where programmes[programme.id] == nil {
+                    programmes[programme.id] = programme
+                    additions.append(.programme(programme.id))
                 }
-                .accessibilityLabel(String(localized: "search.deleteHint"))
-                Button(String(localized: "search.clear")) { phrase = "" }
+                nextPage = batch.hasMore ? page + 1 : nil
+                if additions.isEmpty, batch.hasMore {
+                    loadNextPage()
+                } else {
+                    showStatus(programmes.isEmpty ? .empty : nil, additions: additions)
+                }
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                request = nil
+                showStatus(.retry)
             }
-            .ioFullWidthFocusSection()
+        }
+    }
 
-            // Ordinary buttons keep tvOS from opening its modal text editor.
-            VStack(spacing: IoDesign.Space.medium) {
-                ForEach(["abcdefghijklmnopqrst", "uvwxyzõäöü0123456789"], id: \.self) { row in
-                    HStack(spacing: IoDesign.Space.medium) {
-                        ForEach(Array(row), id: \.self) { character in
-                            Button { phrase.append(String(character).lowercased()) } label: {
-                                Text(String(character))
-                                    .font(IoDesign.body.weight(.medium))
-                                    .frame(width: 68, height: 52)
-                                    .foregroundStyle(focusedKey == String(character) ? Color.black : Color.white)
-                                    .background(focusedKey == String(character) ? Color.white : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                            }
-                            .ioCustomButtonFocus()
-                            .focused($focusedKey, equals: String(character))
-                        }
-                    }
-                    .ioFullWidthFocusSection()
-                }
-            }
+    func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        // Start fetching before focus reaches the last row.
+        let columns = max(1, Int((collectionView.bounds.width - 2 * IoDesign.contentInset + IoDesign.cardGap)
+                                  / (IoDesign.landscapeCardWidth + IoDesign.cardGap)))
+        guard nextPage != nil, request == nil, indexPath.section == Section.results.rawValue,
+              indexPath.item >= programmes.count - 2 * columns,
+              dataSource.snapshot().itemIdentifiers(inSection: .status).isEmpty else { return }
+        loadNextPage()
+    }
+
+    func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool {
+        switch dataSource.itemIdentifier(for: indexPath) {
+        case .programme, .retry: true
+        default: false
+        }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: false)
+        switch dataSource.itemIdentifier(for: indexPath) {
+        case .programme(let id):
+            if let programme = programmes[id] { openProgramme(programme) }
+        case .retry: loadNextPage()
+        default: break
         }
     }
 }
