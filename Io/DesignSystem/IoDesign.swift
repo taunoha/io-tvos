@@ -100,7 +100,29 @@ private struct IoCustomFocusButtonStyle: ButtonStyle {
     }
 }
 
+private struct ScrollToTopOnFocus: ViewModifier {
+    let focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var position = ScrollPosition(edge: .top)
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onChange(of: focused) { _, entered in
+                guard entered else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+                    position.scrollTo(edge: .top)
+                }
+            }
+    }
+}
+
 extension View {
+    /// Reveal the keyboard or tab bar when focus returns to the top controls.
+    func ioScrollToTopOnFocus(_ focused: Bool) -> some View {
+        modifier(ScrollToTopOnFocus(focused: focused))
+    }
+
     /// Give vertical focus moves a target across the row's available width.
     func ioFullWidthFocusSection() -> some View {
         frame(maxWidth: .infinity, alignment: .leading)

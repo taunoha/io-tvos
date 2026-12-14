@@ -43,11 +43,10 @@ final class OnDemandPlayback: ObservableObject {
                 let page = try await OnDemandAPI.detail(id, source: programme.source)
                 try Task.checkCancellation()
                 guard let self, self.generation == token else { return }
-                if page.mainContent.id == id {
-                    self.detail = page
-                    self.programme = page.mainContent
-                    self.history.updateProgramme(page.mainContent)
-                }
+                guard page.mainContent.id == id else { throw OnDemandError.noMedia }
+                self.detail = page
+                self.programme = page.mainContent
+                self.history.updateProgramme(page.mainContent)
                 let source = try await OnDemandAPI.playbackSource(for: page.mainContent, requestedID: id)
                 try Task.checkCancellation()
                 guard self.generation == token else { return }

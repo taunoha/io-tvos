@@ -36,9 +36,9 @@ struct ProgrammeDetailView: View {
     @State private var programmeToOpen: Programme?
     @State private var openedEpisodeID: Int?
     @State private var restoredEpisodeFocusID: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focusedSeasonID: Int?
     @FocusState private var focusedPlaybackAction: PlaybackAction?
-    @State private var scrollPosition = ScrollPosition(edge: .top)
 
     init(programme: Programme) {
         self.programme = programme
@@ -62,7 +62,7 @@ struct ProgrammeDetailView: View {
                             if let availability = page.mainContent.replayAvailabilityLabel() {
                                 Text(availability).font(IoDesign.metadata).foregroundStyle(.secondary)
                             }
-                            if !page.mainContent.isReplayExpired {
+                            if page.mainContent.allowsReplay() {
                                 playbackActions(for: page.mainContent)
                             }
                             if let favorite = ProgrammeFavorite(programme: programme, mainContent: page.mainContent) {
@@ -92,6 +92,7 @@ struct ProgrammeDetailView: View {
                                         }
                                     } label: {
                                         IoSelectionPillLabel(title: season.title, isSelected: isSelected, isFocused: focusedSeasonID == season.id)
+                                            .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: focusedSeasonID == season.id)
                                     }
                                     .ioCustomButtonFocus()
                                     .focused($focusedSeasonID, equals: season.id)
@@ -117,11 +118,7 @@ struct ProgrammeDetailView: View {
                 }
             }.padding(.vertical, IoDesign.focusRoom)
         }
-        .scrollPosition($scrollPosition)
-        .onChange(of: focusedPlaybackAction) { _, action in
-            // tvOS can leave the tab bar above the screen when focus scrolls back to the header.
-            if action != nil { scrollPosition.scrollTo(edge: .top) }
-        }
+        .ioScrollToTopOnFocus(focusedPlaybackAction != nil)
         .scrollClipDisabled()
         .ignoresSafeArea(.container, edges: .horizontal)
         .task(id: request) { [request] in

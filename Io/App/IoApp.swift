@@ -8,7 +8,7 @@ struct IoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            let deadline = history.nextReplayDeadline
+            let deadline = history.nextReplayChange
             IoRootView(history: history, favorites: favorites)
                 .preferredColorScheme(.dark)
                 .onChange(of: scenePhase) { _, phase in

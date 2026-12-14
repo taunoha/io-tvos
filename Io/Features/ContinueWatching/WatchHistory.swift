@@ -15,6 +15,7 @@ struct WatchEntry: Codable, Identifiable {
     var programmeType: String? = nil
     var episodeSubHeading: String? = nil
     var scheduleStart: Double? = nil
+    var replayStart: Date? = nil
     var replayDeadline: Date? = nil
     var replayUnavailable: Bool? = nil
 
@@ -47,7 +48,8 @@ struct WatchEntry: Codable, Identifiable {
         let subHeading = programmeType == nil ? legacyEpisodeTitle : episodeSubHeading
         return Programme(id: id, heading: heading, subHeading: subHeading, lead: nil, type: type, scheduleStart: type == "episode" ? scheduleStart ?? legacyDate?.timeIntervalSince1970 : nil,
             photos: photo.map { [$0] }, horizontalPhotos: nil, verticalPhotos: nil, medias: nil,
-            rootContent: seriesHeading.map { .init(heading: $0) }, savedReplayDeadline: replayDeadline, catalogueSource: catalogueSource)
+            rootContent: seriesHeading.map { .init(heading: $0) },
+            savedReplayStart: replayStart, savedReplayDeadline: replayDeadline, catalogueSource: catalogueSource)
     }
 }
 
@@ -61,11 +63,21 @@ final class WatchHistory {
     private var availabilityDate = Date.now
     var inProgress: [WatchEntry] {
         let now = max(.now, availabilityDate)
-        return records.filter { $0.isInProgress && $0.replayUnavailable != true && ($0.replayDeadline ?? .distantFuture) > now }
-            .sorted { $0.updated > $1.updated }
+        return records.filter {
+            $0.isInProgress && $0.replayUnavailable != true &&
+                ($0.replayStart ?? .distantPast) <= now && now < ($0.replayDeadline ?? .distantFuture)
+        }.sorted { $0.updated > $1.updated }
     }
 
-    var nextReplayDeadline: Date? { inProgress.compactMap(\.replayDeadline).min() }
+    var nextReplayChange: Date? {
+        let now = max(.now, availabilityDate)
+        return records.compactMap { entry -> Date? in
+            guard entry.isInProgress, entry.replayUnavailable != true else { return nil }
+            if let start = entry.replayStart, start > now { return start }
+            guard let end = entry.replayDeadline, end > now else { return nil }
+            return end
+        }.min()
+    }
 
     func updateAvailability() { availabilityDate = .now }
 
@@ -84,13 +96,14 @@ final class WatchHistory {
         guard position >= 10 || ended else { return }
         let saved = records.first { $0.id == programme.id }
         let imageAddress = programme.imageURL?.absoluteString
+        let window = programme.replayWindow()
         let entry = WatchEntry(id: programme.id, heading: String(programme.heading.prefix(240)),
             seriesHeading: programme.rootContent?.heading.map { String($0.prefix(240)) }, subtitle: String(programme.episodeLabel.prefix(240)),
             imageAddress: imageAddress ?? saved?.imageAddress, position: position, duration: duration, updated: Date(),
             catalogueSource: programme.source, completed: ended || position / duration >= 0.95,
             programmeType: programme.type ?? "", episodeSubHeading: programme.subHeading.map { String($0.prefix(240)) },
             scheduleStart: programme.scheduleStart,
-            replayDeadline: programme.replayDeadline() ?? saved?.replayDeadline)
+            replayStart: window?.start ?? saved?.replayStart, replayDeadline: window?.end ?? saved?.replayDeadline)
         records.removeAll { $0.id == programme.id }
         records.insert(entry, at: 0)
         records = Array(records.prefix(100))
@@ -115,14 +128,16 @@ final class WatchHistory {
             $0.id == programme.id && ($0.catalogueSource ?? .jupiter) == programme.source
         }) else { return }
         let imageAddress = programme.imageURL?.absoluteString
-        let deadline = programme.replayDeadline()
+        let window = programme.replayWindow()
         let unavailable = programme.playbackMedia == nil
         guard (imageAddress != nil && records[index].imageAddress != imageAddress)
                 || records[index].replayUnavailable != unavailable
-                || records[index].replayDeadline != deadline else { return }
+                || records[index].replayStart != window?.start
+                || records[index].replayDeadline != window?.end else { return }
         if let imageAddress { records[index].imageAddress = imageAddress }
         records[index].replayUnavailable = unavailable
-        records[index].replayDeadline = deadline
+        records[index].replayStart = window?.start
+        records[index].replayDeadline = window?.end
         persist()
     }
 

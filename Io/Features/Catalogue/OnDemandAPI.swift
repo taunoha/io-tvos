@@ -107,7 +107,12 @@ enum OnDemandAPI {
 
     static func playbackSource(for programme: Programme, requestedID id: Int) async throws -> PlaybackSource {
         let source = programme.source
-        guard !programme.isReplayExpired else { throw OnDemandError.replayExpired }
+        guard programme.id == id else { throw OnDemandError.noMedia }
+        let now = Date.now
+        if let window = programme.replayWindow(at: now) {
+            guard now >= window.start else { throw OnDemandError.noMedia }
+            guard now < window.end else { throw OnDemandError.replayExpired }
+        }
         guard let media = programme.playbackMedia else { throw OnDemandError.noMedia }
         if media.restrictions?.geoBlock == true {
             let region: Region = try await get("/api/geoblock/getRegionalData")
@@ -118,7 +123,8 @@ enum OnDemandAPI {
         if media.restrictions?.drm == true {
             let configuration = try FairPlayConfiguration(licenseAddress: media.licenseServerUrl?.fairPlay, token: media.jwt) {
                 let fresh = try await detail(id, source: source)
-                guard let token = fresh.mainContent.medias?.first(where: { $0.restrictions?.drm == true })?.jwt, !token.isEmpty else { throw FairPlayFailure.configuration }
+                guard fresh.mainContent.id == id,
+                      let token = fresh.mainContent.medias?.first(where: { $0.restrictions?.drm == true })?.jwt, !token.isEmpty else { throw FairPlayFailure.configuration }
                 return token
             }
             return PlaybackSource(url: url, fairPlay: configuration)

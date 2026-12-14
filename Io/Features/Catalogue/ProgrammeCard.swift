@@ -38,7 +38,7 @@ struct ProgrammeCard: View {
                 }
             }
             .overlay(alignment: .bottomLeading) {
-                if playsDirectly && !replay.isReplayExpired {
+                if playsDirectly && replay.allowsReplay() {
                     Image(systemName: history.isCompleted(programme.id) ? "arrow.counterclockwise" : "play.fill")
                         .font(IoDesign.metadata.weight(.semibold))
                         .foregroundStyle(.white)

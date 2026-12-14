@@ -574,7 +574,7 @@ struct TelekavaView: View {
     }
 
     private func confirmedReplay(for entry: TelekavaEntry, at date: Date) -> Programme? {
-        guard let catalogueDetail = catalogueProgramme(for: entry), catalogueDetail.hasVideo, !catalogueDetail.isReplayExpired,
+        guard let catalogueDetail = catalogueProgramme(for: entry), catalogueDetail.hasVideo, catalogueDetail.allowsReplay(at: date),
               catalogueDetail.id == entry.replayID(at: date) else { return nil }
         return catalogueDetail
     }

@@ -18,6 +18,7 @@
 		5D37821738BD462FB3A96402 /* TelekavaAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D37821738BD462FB3A96401 /* TelekavaAPI.swift */; };
 		5D37821738BD462FB3A96404 /* TelekavaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D37821738BD462FB3A96403 /* TelekavaView.swift */; };
 		5EA02CAEA4A1420F8DF8DA0E /* ProgrammeSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4457AEA285C74A30AC810838 /* ProgrammeSearchView.swift */; };
+		2DFE6BC9ABE2481EB4E6A402 /* SearchProgrammeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8703CC90281344D4BC37716A /* SearchProgrammeCard.swift */; };
 		6056CF38BCAC410CBFB58D07 /* IoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99C636129FC54382AC6CFD38 /* IoApp.swift */; };
 		62F30061F31D46E5B17BD847 /* WatchHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F74E8E7E51554D0C9258DFAA /* WatchHistory.swift */; };
 		66830BF6D2384D539E164B40 /* LiveHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCAA646860384635A075936E /* LiveHomeView.swift */; };
@@ -60,6 +61,7 @@
 		3A1670E5D6A046C58714882A /* LivePlaybackDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePlaybackDiagnostics.swift; sourceTree = "<group>"; };
 		43B69317AE8A42348AE8BD17 /* OnDemandPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDemandPlayback.swift; sourceTree = "<group>"; };
 		4457AEA285C74A30AC810838 /* ProgrammeSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgrammeSearchView.swift; sourceTree = "<group>"; };
+		8703CC90281344D4BC37716A /* SearchProgrammeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchProgrammeCard.swift; sourceTree = "<group>"; };
 		537EF61C46D946FB90D1562A /* IoRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IoRootView.swift; sourceTree = "<group>"; };
 		5CECBACB35524CA8A70800AE /* NativePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePlayer.swift; sourceTree = "<group>"; };
 		5D37821738BD462FB3A96401 /* TelekavaAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelekavaAPI.swift; sourceTree = "<group>"; };
@@ -211,6 +213,7 @@
 				30B1600DA7B54391AFA83973 /* ProgrammeFavorites.swift */,
 				CD48DA7467B940E998330AC8 /* ProgrammeRow.swift */,
 				4457AEA285C74A30AC810838 /* ProgrammeSearchView.swift */,
+				8703CC90281344D4BC37716A /* SearchProgrammeCard.swift */,
 			);
 			path = Catalogue;
 			sourceTree = "<group>";
@@ -325,6 +328,7 @@
 				FE2810AD23AC472CA48274A0 /* ProgrammeFavorites.swift in Sources */,
 				7BB78AE6EB334C26BC897D74 /* ProgrammeRow.swift in Sources */,
 				5EA02CAEA4A1420F8DF8DA0E /* ProgrammeSearchView.swift in Sources */,
+				2DFE6BC9ABE2481EB4E6A402 /* SearchProgrammeCard.swift in Sources */,
 				056ADC16A14B438A8635BC6F /* ContinueWatchingView.swift in Sources */,
 				62F30061F31D46E5B17BD847 /* WatchHistory.swift in Sources */,
 				16086E6B81FD45F39FB91675 /* LiveAPI.swift in Sources */,

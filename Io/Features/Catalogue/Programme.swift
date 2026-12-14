@@ -22,22 +22,40 @@ struct Programme: Decodable, Identifiable {
     let medias: [ProgrammeMedia]?
     let rootContent: RootProgramme?
 
+    var savedReplayStart: Date? = nil
     var savedReplayDeadline: Date? = nil
     var catalogueSource: CatalogueSource? = nil
     var source: CatalogueSource { catalogueSource ?? .jupiter }
     var hasVideo: Bool { medias?.contains { $0.type == "video" && $0.src?.hls != nil } == true }
 
-    func replayDeadline(at now: Date = .now) -> Date? {
+    func replayWindow(at now: Date = .now) -> DateInterval? {
         let video = medias?.first { $0.type == "video" && $0.src?.hls != nil }
             ?? medias?.first { $0.type == "video" }
         let periods = (video?.periods ?? []).compactMap(\.interval).sorted { $0.start < $1.start }
-        var deadline = savedReplayDeadline
-        // A future window extends availability only if playback can continue into it without a gap.
-        for period in periods {
-            if period.start > max(now, deadline ?? now) { break }
-            deadline = max(deadline ?? period.end, period.end)
+        guard var window = periods.first else {
+            guard let deadline = savedReplayDeadline else { return nil }
+            return DateInterval(start: min(savedReplayStart ?? .distantPast, deadline), end: deadline)
         }
-        return deadline
+        // Keep the current or next continuous window, or the last one if all have expired.
+        for period in periods.dropFirst() {
+            if period.start <= window.end {
+                window.end = max(window.end, period.end)
+            } else if window.end <= now {
+                window = period
+            } else {
+                break
+            }
+        }
+        return window
+    }
+
+    func allowsReplay(at now: Date = .now) -> Bool {
+        guard let window = replayWindow(at: now) else { return true }
+        return window.start <= now && now < window.end
+    }
+
+    func replayDeadline(at now: Date = .now) -> Date? {
+        replayWindow(at: now)?.end
     }
 
     var isReplayExpired: Bool { replayDeadline().map { $0 <= .now } == true }
@@ -47,7 +65,9 @@ struct Programme: Decodable, Identifiable {
     }
 
     func replayAvailabilityLabel(at now: Date = .now) -> String? {
-        guard let deadline = replayDeadline(at: now) else { return nil }
+        guard let window = replayWindow(at: now) else { return nil }
+        if now < window.start { return String(localized: "detail.unavailable") }
+        let deadline = window.end
         if deadline <= now { return String(localized: "catalogue.replay.expired") }
         guard deadline.timeIntervalSince(now) <= 30 * 24 * 60 * 60 else { return nil }
         let date = deadline.formatted(.dateTime.day().month(.abbreviated))
